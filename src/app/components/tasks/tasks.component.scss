@@ -111,3 +111,106 @@ mat-header-cell, mat-cell {
 :host ::ng-deep mat-row {
     height: fit-content !important;
 }
+
+// ---------------------------------------------------------------------------
+// Status colors: everything below uses the theme tokens only, so it stays
+// readable in the default, dark and light themes.
+// ---------------------------------------------------------------------------
+
+// Status column pills
+.task-status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 0;
+}
+
+.task-pill {
+    --pill-color: var(--ytdl-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--pill-color) 35%, transparent);
+    background: color-mix(in srgb, var(--pill-color) 14%, transparent);
+    color: var(--pill-color);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+
+    mat-icon {
+        font-size: 15px;
+        width: 15px;
+        height: 15px;
+    }
+
+    ::ng-deep .mat-mdc-progress-spinner circle {
+        stroke: var(--pill-color) !important;
+    }
+}
+
+.task-pill-running   { --pill-color: var(--ytdl-accent); }
+.task-pill-scheduled { --pill-color: var(--ytdl-success); }
+.task-pill-error     { --pill-color: var(--ytdl-danger); }
+
+.task-pill-idle {
+    --pill-color: var(--ytdl-text-tertiary);
+    font-weight: 500;
+}
+
+// Last ran / Last confirmed
+.task-date-stale {
+    color: var(--ytdl-text-tertiary);
+}
+
+.task-date-na {
+    color: var(--ytdl-text-tertiary);
+    font-style: italic;
+}
+
+// Action icons: grey by default, colored when the feature is active.
+// The color rules below come after .task-action:hover, so they win on hover too.
+.task-action {
+    position: relative;
+    color: var(--ytdl-text-tertiary);
+    transition: color .15s ease;
+
+    &:hover {
+        color: var(--ytdl-text-primary);
+    }
+}
+
+.task-action-schedule.is-active {
+    color: var(--ytdl-success);
+}
+
+.task-action-settings.is-active {
+    color: var(--ytdl-accent);
+}
+
+.task-action-error {
+    color: var(--ytdl-danger);
+}
+
+// Small dot on the schedule icon for recurring schedules
+.task-action-badge {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ytdl-success);
+    box-shadow: 0 0 0 2px var(--ytdl-surface-1);
+    pointer-events: none;
+}
+
+// Confirmation button: an action is waiting for the user
+.task-confirm-button:not([disabled]) {
+    color: var(--ytdl-warning) !important;
+    border-color: color-mix(in srgb, var(--ytdl-warning) 60%, transparent) !important;
+    background: color-mix(in srgb, var(--ytdl-warning) 10%, transparent);
+}
