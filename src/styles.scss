@@ -273,7 +273,7 @@ body.dark-theme, body.light-theme {
 // Note: the outline shape/width isn't exposed as a runtime CSS custom
 // property in this Material version (it's baked into the compiled CSS at
 // build time), so it has to be overridden directly on the notched-outline
-// parts rather than via a --mdc-* variable.
+// parts rather than via a --mat-* variable.
 .mat-mdc-form-field.mat-form-field-appearance-outline {
   .mdc-notched-outline__leading {
     border-radius: var(--ytdl-radius-sm) 0 0 var(--ytdl-radius-sm) !important;
