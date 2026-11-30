@@ -319,7 +319,16 @@ exports.bulkInsertRecordsIntoTable = async (table, docs) => {
 
 // Read
 
+// Filters built from request data must only contain plain values: an object value such as
+// {"$ne": null} would be interpreted by MongoDB as a query operator.
+function hasOperatorValue(table, operation, filter_obj) {
+    const rejected = Object.values(filter_obj || {}).some(value => value !== null && typeof value === 'object');
+    if (rejected) logger.error(`Rejected ${operation} on '${table}': filter values must be plain values.`);
+    return rejected;
+}
+
 exports.getRecord = async (table, filter_obj) => {
+    if (hasOperatorValue(table, 'getRecord', filter_obj)) return null;
     // local db override
     if (using_local_db) {
         return exports.applyFilterLocalDB(local_db.get(table), filter_obj, 'find').value();
@@ -355,6 +364,7 @@ exports.getRecords = async (table, filter_obj = null, return_count = false, sort
 // Update
 
 exports.updateRecord = async (table, filter_obj, update_obj, nested_mode = false) => {
+    if (hasOperatorValue(table, 'updateRecord', filter_obj)) return false;
     // local db override
     if (using_local_db) {
         if (nested_mode) {
@@ -462,6 +472,7 @@ exports.pullFromRecordsArray = async (table, filter_obj, key, value) => {
 // Delete
 
 exports.removeRecord = async (table, filter_obj) => {
+    if (hasOperatorValue(table, 'removeRecord', filter_obj)) return false;
     // local db override
     if (using_local_db) {
         exports.applyFilterLocalDB(local_db.get(table), filter_obj, 'remove').write();
@@ -726,7 +737,12 @@ exports.backupDB = async () => {
 }
 
 exports.restoreDB = async (file_name) => {
-    const path_to_backup = path.join('appdata', 'db_backup', file_name);
+    const backups_dir = path.join('appdata', 'db_backup');
+    const path_to_backup = path.join(backups_dir, path.basename(String(file_name)));
+    if (!utils.isPathInside(backups_dir, path_to_backup) || !fs.existsSync(path_to_backup)) {
+        logger.error(`Failed to restore DB! Backup file '${file_name}' not found.`);
+        return false;
+    }
 
     logger.debug('Reading database backup file.');
     const table_to_records = fs.readJSONSync(path_to_backup);

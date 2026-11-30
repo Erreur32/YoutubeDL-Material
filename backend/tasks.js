@@ -15,6 +15,9 @@ const path = require('path');
 const crypto = require('crypto');
 const scheduler = require('node-schedule');
 
+// temporary passwords of users re-created by the DB rebuild task (never logged)
+const REGENERATED_USERS_FILE = path.join('appdata', 'regenerated_users.txt');
+
 const TASKS = {
     backup_local_db: {
         run: db_api.backupDB,
@@ -218,6 +221,10 @@ exports.executeConfirm = async (task_key) => {
 }
 
 exports.updateTaskSchedule = async (task_key, schedule) => {
+    if (!Object.prototype.hasOwnProperty.call(TASKS, task_key)) {
+        logger.error(`Cannot update schedule: unknown task '${task_key}'`);
+        return false;
+    }
     logger.verbose(`Updating schedule for task ${task_key}`);
     await db_api.updateRecord('tasks', {key: task_key}, {schedule: schedule});
     if (TASKS[task_key]['job']) {
@@ -306,7 +313,9 @@ async function rebuildDB() {
         if (!user_exists) {
             const temp_password = crypto.randomBytes(18).toString('base64');
             await auth_api.registerUser(user_to_add, user_to_add, temp_password);
-            logger.warn(`Regenerated user '${user_to_add}' with a random temporary password: ${temp_password}. The user should log in and change their password immediately.`);
+            // the password is written to a file readable only by the server user, never to the logs
+            fs.appendFileSync(REGENERATED_USERS_FILE, `${user_to_add}: ${temp_password}\n`, {mode: 0o600});
+            logger.warn(`Regenerated user '${user_to_add}' with a random temporary password, saved in ${REGENERATED_USERS_FILE}. The user should log in and change their password immediately, then delete that file.`);
         }
         
         const user_channel_subs = await guessSubscriptions(false, path.join(usersFileFolder, user_to_add), user_to_add);

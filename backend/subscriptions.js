@@ -539,7 +539,11 @@ exports.writeSubscriptionMetadata = (sub) => {
                                 : config_api.getConfigItem('ytdl_subscriptions_base_path');
     const appendedBasePath = getAppendedBasePath(sub, basePath);
     const metadata_path = path.join(appendedBasePath, CONSTS.SUBSCRIPTION_BACKUP_PATH);
-    
+    if (!utils.isPathInside(basePath, metadata_path)) {
+        logger.error(`Refusing to write metadata for subscription '${sub.name}': path is outside the subscriptions folder.`);
+        return;
+    }
+
     fs.ensureDirSync(appendedBasePath);
     fs.writeJSONSync(metadata_path, sub);
 }

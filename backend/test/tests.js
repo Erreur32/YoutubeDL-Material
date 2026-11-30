@@ -946,6 +946,20 @@ describe('Utils', async function() {
         assert(nested_obj2['test1'] && nested_obj2['test1']['test_sub']);
         assert(nested_obj2['test1'] && nested_obj2['test1']['test2'] && nested_obj2['test1']['test2']['test_sub']);
     });
+
+    it('Path containment', async function() {
+        assert(utils.isPathInside('video', path.join('video', 'a.jpg')));
+        assert(utils.isPathInside('video', path.join('video', 'sub', 'a.jpg')));
+        assert(!utils.isPathInside('video', 'video'));
+        assert(!utils.isPathInside('video', path.join('video', '..', 'appdata', 'default.json')));
+        assert(!utils.isPathInside('video', 'video2/a.jpg'));
+        assert(!utils.isPathInside('video', '/etc/passwd'));
+    });
+
+    it('Redact args ignores non-array input', async function() {
+        assert.deepStrictEqual(utils.redactArgs({length: 1e9}), []);
+        assert.deepStrictEqual(utils.redactArgs(['--password', 'secret', '-f']), ['--password', '[redacted]', '-f']);
+    });
 });
 
 describe('Categories', async function() {
