@@ -1868,7 +1868,8 @@ app.get('/api/thumbnail/:path', optionalJwt, async (req, res) => {
         for (const key of THUMBNAIL_BASE_PATH_KEYS) {
             const base = path.resolve(__dirname, config_api.getConfigItem(key));
             if (file_path.startsWith(base + path.sep)) {
-                if (fs.existsSync(file_path)) res.sendFile(file_path);
+                // thumbnails do not change once written: let the browser keep them for a day
+                if (fs.existsSync(file_path)) res.sendFile(file_path, {cacheControl: false, headers: {'Cache-Control': 'private, max-age=86400'}});
                 else res.sendStatus(404);
                 return;
             }

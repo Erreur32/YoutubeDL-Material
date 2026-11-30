@@ -1,10 +1,11 @@
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PostsService } from 'app/posts.services';
 import { Router } from '@angular/router';
 import { DatabaseFile, FileType, FileTypeFilter, Sort } from '../../../api-types';
 import { MatPaginator } from '@angular/material/paginator';
 import { Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter, skip, take } from 'rxjs/operators';
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { MatChipListboxChange } from '@angular/material/chips';
 import { MatSelectionListChange } from '@angular/material/list';
@@ -76,6 +77,8 @@ export class RecentVideosComponent implements OnInit {
 
   @ViewChild('paginator') paginator: MatPaginator
 
+  private destroyRef = inject(DestroyRef);
+
   constructor(public postsService: PostsService, private router: Router) {
     // get cached file count
     const sub_id_appendix = this.sub_id ? `_${this.sub_id}` : ''
@@ -112,28 +115,20 @@ export class RecentVideosComponent implements OnInit {
       delete this.fileFilters['video_only'];
     }
 
-    if (this.postsService.initialized) {
+    // load once per visit: service_initialized replays true when the app is already initialized
+    this.postsService.service_initialized.pipe(filter(Boolean), take(1), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.getAllFiles();
       this.getAllPlaylists();
-    }
-
-    this.postsService.service_initialized.subscribe(init => {
-      if (init) {
-        this.getAllFiles();
-        this.getAllPlaylists();
-      }
     });
 
-    this.postsService.files_changed.subscribe(changed => {
-      if (changed) {
-        this.getAllFiles();
-      }
+    // these subjects never go back to false, so skip the replayed value and only react to
+    // changes made while this page is open; takeUntilDestroyed stops the calls after leaving it
+    this.postsService.files_changed.pipe(skip(1), filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.getAllFiles();
     });
 
-    this.postsService.playlists_changed.subscribe(changed => {
-      if (changed) {
-        this.getAllPlaylists();
-      }
+    this.postsService.playlists_changed.pipe(skip(1), filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.getAllPlaylists();
     });
 
     
