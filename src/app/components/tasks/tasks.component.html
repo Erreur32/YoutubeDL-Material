@@ -21,8 +21,8 @@
           <ng-container matColumnDef="last_ran">
             <mat-header-cell *matHeaderCellDef mat-sort-header> <ng-container i18n="Last ran">Last ran</ng-container> </mat-header-cell>
             <mat-cell *matCellDef="let element">
-                <ng-container *ngIf="element.last_ran">{{element.last_ran*1000 | date: 'short'}}</ng-container>
-                <ng-container i18n="N/A" *ngIf="!element.last_ran">N/A</ng-container>
+                <span *ngIf="element.last_ran" [class.task-date-stale]="isStale(element.last_ran)">{{element.last_ran*1000 | date: 'short'}}</span>
+                <span class="task-date-na" i18n="N/A" *ngIf="!element.last_ran">N/A</span>
             </mat-cell>
           </ng-container>
 
@@ -30,8 +30,8 @@
           <ng-container matColumnDef="last_confirmed">
             <mat-header-cell *matHeaderCellDef mat-sort-header> <ng-container i18n="Last confirmed">Last confirmed</ng-container> </mat-header-cell>
             <mat-cell *matCellDef="let element">
-                <ng-container *ngIf="element.last_confirmed">{{element.last_confirmed*1000 | date: 'short'}}</ng-container>
-                <ng-container i18n="N/A" *ngIf="!element.last_confirmed">N/A</ng-container>
+                <span *ngIf="element.last_confirmed" [class.task-date-stale]="isStale(element.last_confirmed)">{{element.last_confirmed*1000 | date: 'short'}}</span>
+                <span class="task-date-na" i18n="N/A" *ngIf="!element.last_confirmed">N/A</span>
             </mat-cell>
           </ng-container>
 
@@ -39,14 +39,25 @@
           <ng-container matColumnDef="status">
             <mat-header-cell *matHeaderCellDef mat-sort-header> <ng-container i18n="Status">Status</ng-container> </mat-header-cell>
             <mat-cell *matCellDef="let element">
-                <span *ngIf="element.running || element.confirming"><mat-spinner matTooltip="Busy" i18n-matTooltip="Busy" [diameter]="25"></mat-spinner></span>
-                <span *ngIf="!(element.running || element.confirming) && element.schedule" style="display: flex">
-                    <ng-container i18n="Scheduled">Scheduled for</ng-container>
-                    {{element.next_invocation | date: 'short'}}<mat-icon style="font-size: 16px; display: inline-flex; align-items: center; padding-left: 5px; padding-bottom: 6px;" *ngIf="element.schedule.type === 'recurring'">repeat</mat-icon>
-                </span>
-                <span *ngIf="!(element.running || element.confirming) && !element.schedule">
-                    <ng-container i18n="Not scheduled">Not scheduled</ng-container>
-                </span>
+                <div class="task-status">
+                    <span *ngIf="element.running || element.confirming" class="task-pill task-pill-running">
+                        <mat-spinner [diameter]="14"></mat-spinner>
+                        <ng-container *ngIf="element.running" i18n="Running">Running</ng-container>
+                        <ng-container *ngIf="!element.running" i18n="Confirming">Confirming</ng-container>
+                    </span>
+                    <span *ngIf="!(element.running || element.confirming) && element.schedule" class="task-pill task-pill-scheduled">
+                        <mat-icon>event_available</mat-icon>
+                        <ng-container i18n="Scheduled">Scheduled for</ng-container>&nbsp;{{element.next_invocation | date: 'short'}}
+                        <mat-icon *ngIf="element.schedule.type === 'recurring'" matTooltip="Recurring" i18n-matTooltip="Recurring">repeat</mat-icon>
+                    </span>
+                    <span *ngIf="!(element.running || element.confirming) && !element.schedule" class="task-pill task-pill-idle">
+                        <ng-container i18n="Not scheduled">Not scheduled</ng-container>
+                    </span>
+                    <span *ngIf="element.error" class="task-pill task-pill-error">
+                        <mat-icon>error_outline</mat-icon>
+                        <ng-container i18n="Error">Error</ng-container>
+                    </span>
+                </div>
             </mat-cell>
           </ng-container>
 
@@ -58,7 +69,7 @@
                     <div class="row justify-content-start">
                         <div *ngIf="element.data?.uids?.length > 0 || (!element.data?.uids && element.data)" class="col-12 mt-2" style="display: flex; justify-content: center;">
                             <ng-container>
-                                <button (click)="confirmTask(element.key)" [disabled]="element.running || element.confirming" mat-stroked-button>
+                                <button class="task-confirm-button" (click)="confirmTask(element.key)" [disabled]="element.running || element.confirming" mat-stroked-button>
                                     <ng-container *ngIf="element.key == 'missing_files_check'">
                                         <ng-container i18n="Clear missing files from DB">Clear missing files from DB:</ng-container>{{element.data.uids.length}}
                                     </ng-container>
@@ -78,13 +89,13 @@
                             <button (click)="runTask(element.key)" [disabled]="element.running || element.confirming" mat-icon-button matTooltip="Run" i18n-matTooltip="Run"><mat-icon>play_arrow</mat-icon></button>
                         </div>
                         <div class="col-3">
-                            <button (click)="scheduleTask(element)" mat-icon-button matTooltip="Schedule" i18n-matTooltip="Schedule"><mat-icon>schedule</mat-icon></button>
+                            <button (click)="scheduleTask(element)" mat-icon-button class="task-action task-action-schedule" [class.is-active]="element.schedule" [matTooltip]="element.schedule ? scheduledTooltip : notScheduledTooltip"><mat-icon>schedule</mat-icon><span *ngIf="element.schedule?.type === 'recurring'" class="task-action-badge"></span></button>
                         </div>
                         <div class="col-3">
-                            <button (click)="openTaskSettings(element)" mat-icon-button matTooltip="Settings" i18n-matTooltip="Settings"><mat-icon>settings</mat-icon></button>
+                            <button (click)="openTaskSettings(element)" mat-icon-button class="task-action task-action-settings" [class.is-active]="element.options?.auto_confirm" [matTooltip]="element.options?.auto_confirm ? autoConfirmTooltip : settingsTooltip"><mat-icon>settings</mat-icon></button>
                         </div>
                         <div *ngIf="element.error" class="col-3">
-                            <button (click)="showError(element)" mat-icon-button matTooltip="Show error" i18n-matTooltip="Show error"><mat-icon>warning</mat-icon></button>
+                            <button (click)="showError(element)" mat-icon-button class="task-action task-action-error" matTooltip="Show error" i18n-matTooltip="Show error"><mat-icon>warning</mat-icon></button>
                         </div>
                     </div>
                 </div>

@@ -28,6 +28,14 @@ export class TasksComponent implements OnInit {
 
   db_backups = [];
 
+  // Dates older than this are dimmed in the "Last ran" / "Last confirmed" columns.
+  readonly STALE_AFTER_SECONDS = 7 * 86400;
+
+  readonly scheduledTooltip = $localize`Scheduled (click to edit)`;
+  readonly notScheduledTooltip = $localize`Not scheduled (click to schedule)`;
+  readonly settingsTooltip = $localize`Settings`;
+  readonly autoConfirmTooltip = $localize`Settings (runs without asking for confirmation)`;
+
   TASKS_TO_REQUIRE_DIALOG: { [key in TaskType]? : {dialogTitle: string, dialogText: string, submitText: string, warnSubmitColor: boolean}} = {
     [TaskType.REBUILD_DATABASE]: {
       dialogTitle: $localize`Rebuild database`,
@@ -56,6 +64,10 @@ export class TasksComponent implements OnInit {
 
   ngOnDestroy(): void {
     if (this.interval_id) { clearInterval(this.interval_id) }
+  }
+
+  isStale(timestamp_seconds: number): boolean {
+    return Date.now() / 1000 - timestamp_seconds > this.STALE_AFTER_SECONDS;
   }
 
   getTasksRecurring(): void {
