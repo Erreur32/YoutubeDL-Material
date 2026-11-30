@@ -697,7 +697,7 @@ describe('Subscriptions', function() {
     });
     it('Unsubscribe', async function () {
         await subscriptions_api.subscribe(new_sub, null, true);
-        await subscriptions_api.unsubscribe(new_sub);
+        await subscriptions_api.unsubscribe(new_sub['id']);
         const sub_exists = await db_api.getRecord('subscriptions', {id: new_sub['id']});
         assert(!sub_exists);
     });
