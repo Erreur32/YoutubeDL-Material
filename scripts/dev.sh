@@ -6,4 +6,4 @@ node src/postbuild.mjs >/dev/null || true # generates the i18n json files
 (cd backend && YTDL_MODE=dev exec node app.js) &
 backend=$!
 trap 'kill "$backend" 2>/dev/null' EXIT
-NODE_OPTIONS=--max-old-space-size=2048 npx ng serve --host 0.0.0.0 --port 4200 --disable-host-check
+NODE_OPTIONS=--max-old-space-size=2048 npx ng serve --host 0.0.0.0 --port 4200
