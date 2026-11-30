@@ -737,7 +737,7 @@ const optionalJwt = async function (req, res, next) {
         const uuid = using_body ? req.body.uuid : req.query.uuid;
         const uid = using_body ? req.body.uid : req.query.uid;
         const playlist_id = using_body ? req.body.playlist_id : req.query.playlist_id;
-        const file = !playlist_id ? auth_api.getUserVideo(uuid, uid, true) : await files_api.getPlaylist(playlist_id, uuid, true);
+        const file = !playlist_id ? await auth_api.getUserVideo(uuid, uid, true) : await files_api.getPlaylist(playlist_id, uuid, true);
         if (file) {
             req.can_watch = true;
             return next();
@@ -777,6 +777,32 @@ const requirePermission = (permission) => async (req, res, next) => {
 
     next();
 };
+
+// Multi-user mode: a record that carries a user_uid belongs to that user only. Records without
+// user_uid (created in single-user mode) stay reachable as before, and so does content opened
+// through a sharing link (req.can_watch, checked by optionalJwt).
+function isOwnRecord(req, record) {
+    if (!record || !record['user_uid'] || req.can_watch || !config_api.getConfigItem('ytdl_multi_user_mode')) return true;
+    return !!(req.user && req.user.uid === record['user_uid']);
+}
+
+// Answers 403 and returns true when the record belongs to another user.
+function refuseIfNotOwn(req, res, record) {
+    if (isOwnRecord(req, record)) return false;
+    logger.warn(`User '${req.user && req.user.uid}' was denied access to a record owned by another user (${req.path}).`);
+    res.sendStatus(403);
+    return true;
+}
+
+// Loads one record and answers 403 when it belongs to another user.
+// Returns the record (null when it does not exist), or undefined when the request was refused.
+async function getOwnRecord(req, res, table, filter_obj) {
+    const record = await db_api.getRecord(table, filter_obj);
+    return refuseIfNotOwn(req, res, record) ? undefined : record;
+}
+
+// Fields a client may never change through the generic update routes.
+const PROTECTED_RECORD_FIELDS = ['_id', 'uid', 'id', 'user_uid', 'path'];
 
 // Rejects requests that try to use advanced download arguments (customArgs/additionalArgs/customOutput)
 // unless advanced downloads are enabled server-wide and, in multi-user mode, the user has permission.
@@ -980,7 +1006,8 @@ app.post('/api/getFile', optionalJwt, async function (req, res) {
     const uid = req.body.uid;
     const uuid = req.body.uuid;
 
-    let file = await db_api.getRecord('files', {uid: uid});
+    let file = await getOwnRecord(req, res, 'files', {uid: uid});
+    if (file === undefined) return;
 
     if (uuid && !file['sharingEnabled']) file = null;
 
@@ -1019,8 +1046,9 @@ app.post('/api/getAllFiles', optionalJwt, async function (req, res) {
 
 app.post('/api/updateFile', optionalJwt, async function (req, res) {
     const uid = req.body.uid;
-    const change_obj = req.body.change_obj;
+    const change_obj = utils.stripPropertiesFromObject(req.body.change_obj || {}, PROTECTED_RECORD_FIELDS);
 
+    if (await getOwnRecord(req, res, 'files', {uid: uid}) === undefined) return;
     const file = await db_api.updateRecord('files', {uid: uid}, change_obj);
 
     if (!file) {
@@ -1108,6 +1136,7 @@ app.post('/api/enableSharing', optionalJwt, async (req, res) => {
     var uid = req.body.uid;
     var is_playlist = req.body.is_playlist;
     let success = false;
+    if (await getOwnRecord(req, res, is_playlist ? 'playlists' : 'files', is_playlist ? {id: uid} : {uid: uid}) === undefined) return;
     // multi-user mode
     if (req.isAuthenticated()) {
         // if multi user mode, use this method instead
@@ -1144,6 +1173,7 @@ app.post('/api/disableSharing', optionalJwt, async function(req, res) {
     var uid = req.body.uid;
     var is_playlist = req.body.is_playlist;
     let success = null;
+    if (await getOwnRecord(req, res, is_playlist ? 'playlists' : 'files', is_playlist ? {id: uid} : {uid: uid}) === undefined) return;
 
     try {
         success = true;
@@ -1193,7 +1223,7 @@ app.post('/api/getAllCategories', optionalJwt, async (req, res) => {
     res.send({categories: categories});
 });
 
-app.post('/api/createCategory', optionalJwt, async (req, res) => {
+app.post('/api/createCategory', optionalJwt, requirePermission('settings'), async (req, res) => {
     const name = req.body.name;
     const new_category = {
         name: name,
@@ -1210,7 +1240,7 @@ app.post('/api/createCategory', optionalJwt, async (req, res) => {
     });
 });
 
-app.post('/api/deleteCategory', optionalJwt, async (req, res) => {
+app.post('/api/deleteCategory', optionalJwt, requirePermission('settings'), async (req, res) => {
     const category_uid = req.body.category_uid;
 
     await db_api.removeRecord('categories', {uid: category_uid});
@@ -1220,13 +1250,13 @@ app.post('/api/deleteCategory', optionalJwt, async (req, res) => {
     });
 });
 
-app.post('/api/updateCategory', optionalJwt, async (req, res) => {
+app.post('/api/updateCategory', optionalJwt, requirePermission('settings'), async (req, res) => {
     const category = req.body.category;
     await db_api.updateRecord('categories', {uid: category.uid}, category)
     res.send({success: true});
 });
 
-app.post('/api/updateCategories', optionalJwt, async (req, res) => {
+app.post('/api/updateCategories', optionalJwt, requirePermission('settings'), async (req, res) => {
     const categories = req.body.categories;
     await db_api.removeAllRecords('categories');
     await db_api.insertRecordsIntoTable('categories', categories);
@@ -1285,7 +1315,8 @@ app.post('/api/unsubscribe', optionalJwt, async (req, res) => {
     let sub_id = req.body.sub_id;
     let user_uid = req.isAuthenticated() ? req.user.uid : null;
 
-    let result_obj = subscriptions_api.unsubscribe(sub_id, deleteMode, user_uid);
+    if (await getOwnRecord(req, res, 'subscriptions', {id: sub_id}) === undefined) return;
+    let result_obj = await subscriptions_api.unsubscribe(sub_id, deleteMode, user_uid);
     if (result_obj.success) {
         res.send({
             success: result_obj.success
@@ -1301,6 +1332,7 @@ app.post('/api/unsubscribe', optionalJwt, async (req, res) => {
 app.post('/api/deleteSubscriptionFile', optionalJwt, async (req, res) => {
     let deleteForever = req.body.deleteForever;
     let file_uid = req.body.file_uid;
+    if (await getOwnRecord(req, res, 'files', {uid: file_uid}) === undefined) return;
 
     let success = await files_api.deleteFile(file_uid, deleteForever);
 
@@ -1331,6 +1363,7 @@ app.post('/api/getSubscription', optionalJwt, async (req, res) => {
         res.sendStatus(400);
         return;
     }
+    if (refuseIfNotOwn(req, res, subscription)) return;
 
     subscription = JSON.parse(JSON.stringify(subscription));
 
@@ -1357,8 +1390,9 @@ app.post('/api/getSubscription', optionalJwt, async (req, res) => {
 app.post('/api/downloadVideosForSubscription', optionalJwt, async (req, res) => {
     const subID = req.body.subID;
 
-    const sub = subscriptions_api.getSubscription(subID);
-    subscriptions_api.getVideosForSub(sub.id);
+    const sub = await getOwnRecord(req, res, 'subscriptions', {id: subID});
+    if (sub === undefined) return;
+    if (sub) subscriptions_api.getVideosForSub(sub.id);
     res.send({
         success: true
     });
@@ -1366,8 +1400,15 @@ app.post('/api/downloadVideosForSubscription', optionalJwt, async (req, res) => 
 
 app.post('/api/updateSubscription', optionalJwt, async (req, res) => {
     const updated_sub = req.body.subscription;
+    const existing_sub = updated_sub ? await getOwnRecord(req, res, 'subscriptions', {id: updated_sub.id}) : null;
+    if (!existing_sub) {
+        if (!res.headersSent) res.sendStatus(400);
+        return;
+    }
+    // the owner never changes through this route
+    updated_sub['user_uid'] = existing_sub['user_uid'];
 
-    const success = subscriptions_api.updateSubscription(updated_sub);
+    const success = await subscriptions_api.updateSubscription(updated_sub);
     res.send({
         success: success
     });
@@ -1375,6 +1416,7 @@ app.post('/api/updateSubscription', optionalJwt, async (req, res) => {
 
 app.post('/api/checkSubscription', optionalJwt, async (req, res) => {
     let sub_id = req.body.sub_id;
+    if (await getOwnRecord(req, res, 'subscriptions', {id: sub_id}) === undefined) return;
     let user_uid = req.isAuthenticated() ? req.user.uid : null;
 
     const success = subscriptions_api.getVideosForSub(sub_id, user_uid);
@@ -1385,6 +1427,7 @@ app.post('/api/checkSubscription', optionalJwt, async (req, res) => {
 
 app.post('/api/cancelCheckSubscription', optionalJwt, async (req, res) => {
     let sub_id = req.body.sub_id;
+    if (await getOwnRecord(req, res, 'subscriptions', {id: sub_id}) === undefined) return;
     let user_uid = req.isAuthenticated() ? req.user.uid : null;
 
     const success = subscriptions_api.cancelCheckSubscription(sub_id, user_uid);
@@ -1395,6 +1438,7 @@ app.post('/api/cancelCheckSubscription', optionalJwt, async (req, res) => {
 
 app.post('/api/cancelSubscriptionCheck', optionalJwt, async (req, res) => {
     let sub_id = req.body.sub_id;
+    if (await getOwnRecord(req, res, 'subscriptions', {id: sub_id}) === undefined) return;
     let user_uid = req.isAuthenticated() ? req.user.uid : null;
 
     const success = subscriptions_api.getVideosForSub(sub_id, user_uid);
@@ -1432,6 +1476,7 @@ app.post('/api/getPlaylist', optionalJwt, async (req, res) => {
     let include_file_metadata = req.body.include_file_metadata;
 
     const playlist = await files_api.getPlaylist(playlist_id, uuid);
+    if (refuseIfNotOwn(req, res, playlist)) return;
     const file_objs = [];
 
     if (playlist && include_file_metadata) {
@@ -1471,7 +1516,12 @@ app.post('/api/addFileToPlaylist', optionalJwt, async (req, res) => {
     let playlist_id = req.body.playlist_id;
     let file_uid = req.body.file_uid;
     
-    const playlist = await db_api.getRecord('playlists', {id: playlist_id});
+    const playlist = await getOwnRecord(req, res, 'playlists', {id: playlist_id});
+    if (playlist === undefined) return;
+    if (!playlist) {
+        res.send({success: false});
+        return;
+    }
 
     playlist.uids.push(file_uid);
 
@@ -1483,6 +1533,13 @@ app.post('/api/addFileToPlaylist', optionalJwt, async (req, res) => {
 
 app.post('/api/updatePlaylist', optionalJwt, async (req, res) => {
     let playlist = req.body.playlist;
+    const existing_playlist = playlist ? await getOwnRecord(req, res, 'playlists', {id: playlist.id}) : null;
+    if (!existing_playlist) {
+        if (!res.headersSent) res.sendStatus(400);
+        return;
+    }
+    // the owner never changes through this route
+    playlist['user_uid'] = existing_playlist['user_uid'];
     let success = await files_api.updatePlaylist(playlist, req.user && req.user.uid);
     res.send({
         success: success
@@ -1491,6 +1548,7 @@ app.post('/api/updatePlaylist', optionalJwt, async (req, res) => {
 
 app.post('/api/deletePlaylist', optionalJwt, async (req, res) => {
     let playlistID = req.body.playlist_id;
+    if (await getOwnRecord(req, res, 'playlists', {id: playlistID}) === undefined) return;
 
     let success = null;
     try {
@@ -1511,6 +1569,7 @@ app.post('/api/deletePlaylist', optionalJwt, async (req, res) => {
 app.post('/api/deleteFile', optionalJwt, async (req, res) => {
     const uid = req.body.uid;
     const blacklistMode = req.body.blacklistMode;
+    if (await getOwnRecord(req, res, 'files', {uid: uid}) === undefined) return;
 
     let wasDeleted = false;
     wasDeleted = await files_api.deleteFile(uid, blacklistMode);
@@ -1572,6 +1631,10 @@ app.post('/api/downloadFileFromServer', optionalJwt, async (req, res) => {
         zip_file_generated = true;
         const playlist_files_to_download = [];
         const playlist = await files_api.getPlaylist(playlist_id, uuid);
+        if (!playlist || !isOwnRecord(req, playlist)) {
+            res.sendStatus(playlist ? 403 : 404);
+            return;
+        }
         for (let i = 0; i < playlist['uids'].length; i++) {
             const playlist_file_uid = playlist['uids'][i];
             const file_obj = await files_api.getVideo(playlist_file_uid, uuid);
@@ -1582,13 +1645,22 @@ app.post('/api/downloadFileFromServer', optionalJwt, async (req, res) => {
         file_path_to_download = await utils.createContainerZipFile(playlist['name'], playlist_files_to_download);
     } else if (sub_id && !uid) {
         zip_file_generated = true;
-        const sub = await db_api.getRecord('subscriptions', {id: sub_id});
+        const sub = await getOwnRecord(req, res, 'subscriptions', {id: sub_id});
+        if (sub === undefined) return;
+        if (!sub) {
+            res.sendStatus(404);
+            return;
+        }
         const sub_files_to_download = await db_api.getRecords('files', {sub_id: sub_id});
 
         // generate zip
         file_path_to_download = await utils.createContainerZipFile(sub['name'], sub_files_to_download);
     } else {
         const file_obj = await files_api.getVideo(uid, uuid, sub_id)
+        if (!file_obj || !isOwnRecord(req, file_obj)) {
+            res.sendStatus(file_obj ? 403 : 404);
+            return;
+        }
         file_path_to_download = file_obj.path;
     }
     if (!path.isAbsolute(file_path_to_download)) file_path_to_download = path.join(__dirname, file_path_to_download);
@@ -1741,6 +1813,7 @@ app.get('/api/stream', optionalJwt, async (req, res) => {
     const multiUserMode = config_api.getConfigItem('ytdl_multi_user_mode');
     if (!multiUserMode || req.isAuthenticated() || req.can_watch) {
         file_obj = await files_api.getVideo(uid, uuid, sub_id);
+        if (refuseIfNotOwn(req, res, file_obj)) return;
         if (file_obj) file_path = file_obj['path'];
         else file_path = null;
     }
@@ -1819,7 +1892,8 @@ app.post('/api/downloads', optionalJwt, requirePermission('downloads_manager'), 
 app.post('/api/download', optionalJwt, requirePermission('downloads_manager'), async (req, res) => {
     const download_uid = req.body.download_uid;
 
-    const download = await db_api.getRecord('download_queue', {uid: download_uid});
+    const download = await getOwnRecord(req, res, 'download_queue', {uid: download_uid});
+    if (download === undefined) return;
 
     if (download) {
         res.send({download: download});
@@ -1842,12 +1916,14 @@ app.post('/api/clearDownloads', optionalJwt, requirePermission('downloads_manage
 
 app.post('/api/clearDownload', optionalJwt, requirePermission('downloads_manager'), async (req, res) => {
     const download_uid = req.body.download_uid;
+    if (await getOwnRecord(req, res, 'download_queue', {uid: download_uid}) === undefined) return;
     const success = await downloader_api.clearDownload(download_uid);
     res.send({success: success});
 });
 
 app.post('/api/pauseDownload', optionalJwt, requirePermission('downloads_manager'), async (req, res) => {
     const download_uid = req.body.download_uid;
+    if (await getOwnRecord(req, res, 'download_queue', {uid: download_uid}) === undefined) return;
     const success = await downloader_api.pauseDownload(download_uid);
     res.send({success: success});
 });
@@ -1864,6 +1940,7 @@ app.post('/api/pauseAllDownloads', optionalJwt, requirePermission('downloads_man
 
 app.post('/api/resumeDownload', optionalJwt, requirePermission('downloads_manager'), async (req, res) => {
     const download_uid = req.body.download_uid;
+    if (await getOwnRecord(req, res, 'download_queue', {uid: download_uid}) === undefined) return;
     const success = await downloader_api.resumeDownload(download_uid);
     res.send({success: success});
 });
@@ -1880,12 +1957,14 @@ app.post('/api/resumeAllDownloads', optionalJwt, requirePermission('downloads_ma
 
 app.post('/api/restartDownload', optionalJwt, requirePermission('downloads_manager'), async (req, res) => {
     const download_uid = req.body.download_uid;
+    if (await getOwnRecord(req, res, 'download_queue', {uid: download_uid}) === undefined) return;
     const new_download = await downloader_api.restartDownload(download_uid);
     res.send({success: !!new_download, new_download_uid: new_download ? new_download['uid'] : null});
 });
 
 app.post('/api/cancelDownload', optionalJwt, requirePermission('downloads_manager'), async (req, res) => {
     const download_uid = req.body.download_uid;
+    if (await getOwnRecord(req, res, 'download_queue', {uid: download_uid}) === undefined) return;
     const success = await downloader_api.cancelDownload(download_uid);
     res.send({success: success});
 });
@@ -2198,7 +2277,8 @@ app.post('/api/setNotificationsToRead', optionalJwt, async (req, res) => {
 });
 
 app.post('/api/deleteNotification', optionalJwt, async (req, res) => {
-    const uid = req.isAuthenticated() ? req.user.uid : null;
+    const uid = req.body.uid;
+    if (await getOwnRecord(req, res, 'notifications', {uid: uid}) === undefined) return;
 
     const success = await db_api.removeRecord('notifications', {uid: uid});
 
