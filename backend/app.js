@@ -392,6 +392,11 @@ async function downloadReleaseFiles(tag) {
 }
 
 async function downloadReleaseZip(tag) {
+    // the tag is part of the download URL and of the output file name
+    if (!/^v\d+\.\d+\.\d+$/.test(tag)) {
+        logger.error(`Refusing to download release zip for invalid tag '${tag}'.`);
+        return false;
+    }
     return new Promise(async resolve => {
         // get name of zip file, which depends on the version
         const latest_release_link = `https://github.com/Erreur32/YoutubeDL-Material/releases/download/${tag}/`;
@@ -1786,15 +1791,17 @@ const THUMBNAIL_BASE_PATH_KEYS = ['ytdl_audio_folder_path', 'ytdl_video_folder_p
 // image files that live inside the media folders.
 app.get('/api/thumbnail/:path', optionalJwt, async (req, res) => {
     const file_path = path.resolve(__dirname, decodeURIComponent(req.params.path));
-    const allowed_bases = THUMBNAIL_BASE_PATH_KEYS.map(key => path.resolve(__dirname, config_api.getConfigItem(key)));
-    const is_allowed = THUMBNAIL_EXTENSIONS.includes(path.extname(file_path).toLowerCase())
-                    && allowed_bases.some(base => utils.isPathInside(base, file_path));
-    if (!is_allowed) {
-        res.sendStatus(403);
-        return;
+    if (THUMBNAIL_EXTENSIONS.includes(path.extname(file_path).toLowerCase())) {
+        for (const key of THUMBNAIL_BASE_PATH_KEYS) {
+            const base = path.resolve(__dirname, config_api.getConfigItem(key));
+            if (file_path.startsWith(base + path.sep)) {
+                if (fs.existsSync(file_path)) res.sendFile(file_path);
+                else res.sendStatus(404);
+                return;
+            }
+        }
     }
-    if (fs.existsSync(file_path)) res.sendFile(file_path);
-    else res.sendStatus(404);
+    res.sendStatus(403);
 });
 
 // Downloads management
