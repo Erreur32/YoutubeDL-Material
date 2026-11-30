@@ -358,10 +358,23 @@ exports.checkExistsWithTimeout = async (filePath, timeout) => {
     });
 }
 
-// helper function to download file using fetch
+// Returns true if `target` resolves to a path strictly inside `base`.
+exports.isPathInside = (base, target) => {
+    const resolved_base = path.resolve(base);
+    const resolved_target = path.resolve(target);
+    return resolved_target.startsWith(resolved_base + path.sep);
+}
+
+// helper function to download file using fetch.
+// Release zips and downloader binaries all live on GitHub, so the request is rebuilt on a
+// fixed https://github.com/ origin: only the path can vary, never the host.
 exports.fetchFile = async (url, path, file_label) => {
     var len = null;
-    const res = await fetch(url);
+    const parsed_url = new URL(url);
+    if (parsed_url.protocol !== 'https:' || parsed_url.hostname !== 'github.com') {
+        throw new Error(`Refusing to download ${file_label} from untrusted URL: ${url}`);
+    }
+    const res = await fetch(`https://github.com/${parsed_url.pathname.slice(1)}${parsed_url.search}`);
 
     len = parseInt(res.headers.get("Content-Length"), 10);
 
@@ -396,6 +409,7 @@ exports.restartServer = async (is_update = false) => {
 
 // returns a copy of a youtube-dl/yt-dlp args array with sensitive values (e.g. passwords) replaced, for safe logging
 exports.redactArgs = (args) => {
+    if (!Array.isArray(args)) return [];
     const sensitive_flags = ['--password'];
     const redacted = [];
     for (let i = 0; i < args.length; i++) {

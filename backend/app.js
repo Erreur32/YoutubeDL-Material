@@ -283,6 +283,11 @@ async function startServer() {
 }
 
 async function updateServer(tag) {
+    // the tag ends up in a download URL and a file name, so only accept real version tags
+    if (tag && !/^v\d+\.\d+\.\d+$/.test(tag)) {
+        logger.error(`ERROR: Failed to update - invalid version tag '${tag}'.`);
+        return false;
+    }
     // no tag provided means update to the latest version
     if (!tag) {
         const new_version_available = await isNewVersionAvailable();
@@ -351,12 +356,6 @@ async function downloadReleaseFiles(tag) {
                                     'youtubedl-material/appdata/*']
         logger.info(`Installing update ${tag}...`)
 
-        // rejects zip entries that would extract outside of the intended base directory (zip slip)
-        const isPathInside = (base, target) => {
-            const relative = path.relative(base, target);
-            return relative && !relative.startsWith('..') && !path.isAbsolute(relative);
-        }
-
         // downloads new package.json and adds new public dir files from the downloaded zip
         fs.createReadStream(path.join(__dirname, `youtubedl-material-release-${tag}.zip`)).pipe(unzipper.Parse())
         .on('entry', function (entry) {
@@ -366,7 +365,7 @@ async function downloadReleaseFiles(tag) {
                 // get public folder files
                 const actualFileName = fileName.replace('youtubedl-material/public/', '');
                 const destPath = path.join(__dirname, 'public', actualFileName);
-                if (actualFileName.length !== 0 && actualFileName.substring(actualFileName.length-1, actualFileName.length) !== '/' && isPathInside(path.join(__dirname, 'public'), destPath)) {
+                if (actualFileName.length !== 0 && actualFileName.substring(actualFileName.length-1, actualFileName.length) !== '/' && utils.isPathInside(path.join(__dirname, 'public'), destPath)) {
                     fs.ensureDirSync(path.join(__dirname, 'public', path.dirname(actualFileName)));
                     entry.pipe(fs.createWriteStream(destPath));
                 } else {
@@ -376,7 +375,7 @@ async function downloadReleaseFiles(tag) {
                 // get package.json
                 const actualFileName = fileName.replace('youtubedl-material/', '');
                 const destPath = path.join(__dirname, actualFileName);
-                if (isPathInside(__dirname, destPath)) {
+                if (utils.isPathInside(__dirname, destPath)) {
                     logger.verbose('Downloading file ' + actualFileName);
                     entry.pipe(fs.createWriteStream(destPath));
                 } else {
@@ -393,6 +392,11 @@ async function downloadReleaseFiles(tag) {
 }
 
 async function downloadReleaseZip(tag) {
+    // the tag is part of the download URL and of the output file name
+    if (!/^v\d+\.\d+\.\d+$/.test(tag)) {
+        logger.error(`Refusing to download release zip for invalid tag '${tag}'.`);
+        return false;
+    }
     return new Promise(async resolve => {
         // get name of zip file, which depends on the version
         const latest_release_link = `https://github.com/Erreur32/YoutubeDL-Material/releases/download/${tag}/`;
@@ -1780,10 +1784,24 @@ app.get('/api/stream', optionalJwt, async (req, res) => {
     }
 });
 
+const THUMBNAIL_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+const THUMBNAIL_BASE_PATH_KEYS = ['ytdl_audio_folder_path', 'ytdl_video_folder_path', 'ytdl_subscriptions_base_path', 'ytdl_users_base_path'];
+
+// This endpoint needs no API key (it is used in <img> tags), so it must only ever serve
+// image files that live inside the media folders.
 app.get('/api/thumbnail/:path', optionalJwt, async (req, res) => {
-    let file_path = decodeURIComponent(req.params.path);
-    if (fs.existsSync(file_path)) path.isAbsolute(file_path) ? res.sendFile(file_path) : res.sendFile(path.join(__dirname, file_path));
-    else res.sendStatus(404);
+    const file_path = path.resolve(__dirname, decodeURIComponent(req.params.path));
+    if (THUMBNAIL_EXTENSIONS.includes(path.extname(file_path).toLowerCase())) {
+        for (const key of THUMBNAIL_BASE_PATH_KEYS) {
+            const base = path.resolve(__dirname, config_api.getConfigItem(key));
+            if (file_path.startsWith(base + path.sep)) {
+                if (fs.existsSync(file_path)) res.sendFile(file_path);
+                else res.sendStatus(404);
+                return;
+            }
+        }
+    }
+    res.sendStatus(403);
 });
 
 // Downloads management

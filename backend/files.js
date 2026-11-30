@@ -219,6 +219,7 @@ exports.setPlaylistProperty = async (playlist_id, assignment_obj, user_uid = nul
 exports.calculatePlaylistDuration = async (playlist, playlist_file_objs = null) => {
     if (!playlist_file_objs) {
         playlist_file_objs = [];
+        if (!Array.isArray(playlist['uids'])) return 0;
         for (let i = 0; i < playlist['uids'].length; i++) {
             const uid = playlist['uids'][i];
             const file_obj = await exports.getVideo(uid);

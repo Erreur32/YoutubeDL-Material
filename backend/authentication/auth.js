@@ -2,6 +2,7 @@ const config_api = require('../config');
 const CONSTS = require('../consts');
 const logger = require('../logger');
 const db_api = require('../db');
+const utils = require('../utils');
 
 const jwt = require('jsonwebtoken');
 const { v4: uuid } = require('uuid');
@@ -130,7 +131,12 @@ exports.registerUser = async (userid, username, plaintextPassword) => {
 exports.deleteUser = async (uid) => {
   let success = false;
   let usersFileFolder = config_api.getConfigItem('ytdl_users_base_path');
-  const user_folder = path.join(__dirname, usersFileFolder, uid);
+  const users_base_path = path.join(__dirname, usersFileFolder);
+  const user_folder = path.join(users_base_path, String(uid));
+  if (!utils.isPathInside(users_base_path, user_folder)) {
+      logger.error(`Refusing to delete user with invalid uid '${uid}'`);
+      return false;
+  }
   const user_db_obj = await db_api.getRecord('users', {uid: uid});
   if (user_db_obj) {
       // user exists, let's delete

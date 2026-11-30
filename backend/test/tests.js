@@ -697,7 +697,7 @@ describe('Subscriptions', function() {
     });
     it('Unsubscribe', async function () {
         await subscriptions_api.subscribe(new_sub, null, true);
-        await subscriptions_api.unsubscribe(new_sub);
+        await subscriptions_api.unsubscribe(new_sub['id']);
         const sub_exists = await db_api.getRecord('subscriptions', {id: new_sub['id']});
         assert(!sub_exists);
     });
@@ -945,6 +945,20 @@ describe('Utils', async function() {
         const nested_obj2 = utils.convertFlatObjectToNestedObject(flat_obj2);
         assert(nested_obj2['test1'] && nested_obj2['test1']['test_sub']);
         assert(nested_obj2['test1'] && nested_obj2['test1']['test2'] && nested_obj2['test1']['test2']['test_sub']);
+    });
+
+    it('Path containment', async function() {
+        assert(utils.isPathInside('video', path.join('video', 'a.jpg')));
+        assert(utils.isPathInside('video', path.join('video', 'sub', 'a.jpg')));
+        assert(!utils.isPathInside('video', 'video'));
+        assert(!utils.isPathInside('video', path.join('video', '..', 'appdata', 'default.json')));
+        assert(!utils.isPathInside('video', 'video2/a.jpg'));
+        assert(!utils.isPathInside('video', '/etc/passwd'));
+    });
+
+    it('Redact args ignores non-array input', async function() {
+        assert.deepStrictEqual(utils.redactArgs({length: 1e9}), []);
+        assert.deepStrictEqual(utils.redactArgs(['--password', 'secret', '-f']), ['--password', '[redacted]', '-f']);
     });
 });
 

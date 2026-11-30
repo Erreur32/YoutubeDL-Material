@@ -1,5 +1,6 @@
 const config_api = require('./config');
 const logger = require('./logger');
+const utils = require('./utils');
 
 const moment = require('moment');
 const fs = require('fs-extra')
@@ -12,7 +13,7 @@ async function getCommentsForVOD(vodId) {
     const exec = promisify(child_process.exec);
     
     // Reject invalid params to prevent command injection attack
-    if (!vodId.match(/^[0-9a-z]+$/)) {
+    if (typeof vodId !== 'string' || !vodId.match(/^[0-9a-z]+$/)) {
         logger.error('VOD ID must be purely alphanumeric. Twitch chat download failed!');
         return null;
     }
@@ -52,28 +53,43 @@ async function getCommentsForVOD(vodId) {
     return new_json;
 }
 
-async function getTwitchChatByFileID(id, type, user_uid, uuid, sub) {
-    const usersFileFolder = config_api.getConfigItem('ytdl_users_base_path');
+// Builds the path of a twitch chat file. Every part can come from request data, so the result
+// is only returned if it stays inside the folder it belongs to.
+function getTwitchChatFilePath(id, type, user_uid, sub, customFileFolderPath = null) {
+    if (type !== 'audio' && type !== 'video') return null;
+    const usersFileFolder         = config_api.getConfigItem('ytdl_users_base_path');
     const subscriptionsFileFolder = config_api.getConfigItem('ytdl_subscriptions_base_path');
-    let file_path = null;
+    const file_name = `${id}.twitch_chat.json`;
 
-    if (user_uid) {
-        if (sub) {
-            file_path = path.join(usersFileFolder, user_uid, 'subscriptions', sub.isPlaylist ? 'playlists' : 'channels', sub.name, `${id}.twitch_chat.json`);
-        } else {
-            file_path = path.join(usersFileFolder, user_uid, type, `${id}.twitch_chat.json`);
-        }
+    let base_path = null;
+    let file_path = null;
+    if (customFileFolderPath) {
+        base_path = customFileFolderPath;
+        file_path = path.join(customFileFolderPath, file_name);
+    } else if (user_uid) {
+        base_path = path.join(usersFileFolder, String(user_uid));
+        file_path = sub ? path.join(base_path, 'subscriptions', sub.isPlaylist ? 'playlists' : 'channels', String(sub.name), file_name)
+                        : path.join(base_path, type, file_name);
+    } else if (sub) {
+        base_path = subscriptionsFileFolder;
+        file_path = path.join(subscriptionsFileFolder, sub.isPlaylist ? 'playlists' : 'channels', String(sub.name), file_name);
     } else {
-        if (sub) {
-            file_path = path.join(subscriptionsFileFolder, sub.isPlaylist ? 'playlists' : 'channels', sub.name, `${id}.twitch_chat.json`);
-        } else {
-            const typeFolder = config_api.getConfigItem(`ytdl_${type}_folder_path`);
-            file_path = path.join(typeFolder, `${id}.twitch_chat.json`);
-        }
+        base_path = config_api.getConfigItem(`ytdl_${type}_folder_path`);
+        file_path = path.join(base_path, file_name);
     }
 
+    if (!utils.isPathInside(base_path, file_path)) {
+        logger.error(`Rejected twitch chat path for file '${id}': outside of its folder.`);
+        return null;
+    }
+    return file_path;
+}
+
+async function getTwitchChatByFileID(id, type, user_uid, uuid, sub) {
+    const file_path = getTwitchChatFilePath(id, type, user_uid, sub);
+
     var chat_file = null;
-    if (fs.existsSync(file_path)) {
+    if (file_path && fs.existsSync(file_path)) {
         chat_file = fs.readJSONSync(file_path);
     }
 
@@ -81,29 +97,12 @@ async function getTwitchChatByFileID(id, type, user_uid, uuid, sub) {
 }
 
 async function downloadTwitchChatByVODID(vodId, id, type, user_uid, sub, customFileFolderPath = null) {
-    const usersFileFolder           = config_api.getConfigItem('ytdl_users_base_path');
-    const subscriptionsFileFolder   = config_api.getConfigItem('ytdl_subscriptions_base_path');
     const chat = await getCommentsForVOD(vodId);
 
     // save file if needed params are included
-    let file_path = null;
-    if (customFileFolderPath) {
-        file_path = path.join(customFileFolderPath, `${id}.twitch_chat.json`)
-    } else if (user_uid) {
-        if (sub) {
-            file_path = path.join(usersFileFolder, user_uid, 'subscriptions', sub.isPlaylist ? 'playlists' : 'channels', sub.name, `${id}.twitch_chat.json`);
-        } else {
-            file_path = path.join(usersFileFolder, user_uid, type, `${id}.twitch_chat.json`);
-        }
-    } else {
-        if (sub) {
-            file_path = path.join(subscriptionsFileFolder, sub.isPlaylist ? 'playlists' : 'channels', sub.name, `${id}.twitch_chat.json`);
-        } else {
-            file_path = path.join(type, `${id}.twitch_chat.json`);
-        }
-    }
+    const file_path = getTwitchChatFilePath(id, type, user_uid, sub, customFileFolderPath);
 
-    if (chat) fs.writeJSONSync(file_path, chat);
+    if (chat && file_path) fs.writeJSONSync(file_path, chat);
 
     return chat;
 }
