@@ -365,17 +365,16 @@ exports.isPathInside = (base, target) => {
     return resolved_target.startsWith(resolved_base + path.sep);
 }
 
-// Only these hosts may be downloaded from (release zips and downloader binaries live on GitHub).
-const FETCH_ALLOWED_HOSTS = ['github.com'];
-
-// helper function to download file using fetch
+// helper function to download file using fetch.
+// Release zips and downloader binaries all live on GitHub, so the request is rebuilt on a
+// fixed https://github.com/ origin: only the path can vary, never the host.
 exports.fetchFile = async (url, path, file_label) => {
     var len = null;
     const parsed_url = new URL(url);
-    if (parsed_url.protocol !== 'https:' || !FETCH_ALLOWED_HOSTS.includes(parsed_url.hostname)) {
+    if (parsed_url.protocol !== 'https:' || parsed_url.hostname !== 'github.com') {
         throw new Error(`Refusing to download ${file_label} from untrusted URL: ${url}`);
     }
-    const res = await fetch(parsed_url.href);
+    const res = await fetch(`https://github.com/${parsed_url.pathname.slice(1)}${parsed_url.search}`);
 
     len = parseInt(res.headers.get("Content-Length"), 10);
 
