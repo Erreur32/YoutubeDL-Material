@@ -7,6 +7,7 @@ import { THEMES_CONFIG } from '../themes';
 import { Router, ActivatedRouteSnapshot } from '@angular/router';
 import { DOCUMENT } from '@angular/common';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { filter, map, take } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     BootstrapResponse,
@@ -252,19 +253,19 @@ export class PostsService  {
         }
 
     }
-    canActivate(route: ActivatedRouteSnapshot, state): Promise<boolean> {
+    canActivate(route: ActivatedRouteSnapshot, state): boolean | Observable<boolean> {
         if (this.initialized) {
             return this._canActivate(route);
-        } else {
-            this.service_initialized.subscribe(init => {
-                if (init) {
-                    return this._canActivate(route);
-                }
-            });
         }
+        // wait for the service to initialize instead of returning nothing (which blocked the route)
+        return this.service_initialized.pipe(
+            filter(init => !!init),
+            take(1),
+            map(() => this._canActivate(route))
+        );
     }
 
-    _canActivate(route: ActivatedRouteSnapshot): Promise<boolean> {
+    _canActivate(route: ActivatedRouteSnapshot): boolean {
         const PATH_TO_REQUIRED_PERM = {
             settings: 'settings',
             subscriptions: 'subscriptions',
