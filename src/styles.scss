@@ -133,21 +133,21 @@ body.light-theme {
 // Material theming (Sass module API). Same palettes as before the Angular update.
 
 // Default colors - violet/indigo accent to match the modernized dark/light palette
-$my-app-primary: mat.define-palette(mat.$deep-purple-palette, 500, 100, 800);
-$my-app-accent:  mat.define-palette(mat.$deep-purple-palette, 500, 100, 800);
-$my-app-warn:    mat.define-palette(mat.$red-palette, 700, 100, 800);
+$my-app-primary: mat.m2-define-palette(mat.$m2-deep-purple-palette, 500, 100, 800);
+$my-app-accent:  mat.m2-define-palette(mat.$m2-deep-purple-palette, 500, 100, 800);
+$my-app-warn:    mat.m2-define-palette(mat.$m2-red-palette, 700, 100, 800);
 
-$my-app-theme: mat.define-light-theme((
+$my-app-theme: mat.m2-define-light-theme((
   color: (primary: $my-app-primary, accent: $my-app-accent, warn: $my-app-warn),
 ));
 @include mat.all-component-themes($my-app-theme);
 
 // Dark theme
-$dark-primary: mat.define-palette(mat.$deep-purple-palette, 300, 100, 700);
-$dark-accent:  mat.define-palette(mat.$deep-purple-palette, 300, 100, 700);
-$dark-warn:    mat.define-palette(mat.$deep-orange-palette);
+$dark-primary: mat.m2-define-palette(mat.$m2-deep-purple-palette, 300, 100, 700);
+$dark-accent:  mat.m2-define-palette(mat.$m2-deep-purple-palette, 300, 100, 700);
+$dark-warn:    mat.m2-define-palette(mat.$m2-deep-orange-palette);
 
-$dark-theme: mat.define-dark-theme((
+$dark-theme: mat.m2-define-dark-theme((
   color: (primary: $dark-primary, accent: $dark-accent, warn: $dark-warn),
 ));
 
@@ -167,11 +167,11 @@ body.dark-theme {
 }
 
 // Light theme
-$light-primary: mat.define-palette(mat.$grey-palette, 200, 500, 300);
-$light-accent:  mat.define-palette(mat.$brown-palette, 200);
-$light-warn:    mat.define-palette(mat.$deep-orange-palette, 200);
+$light-primary: mat.m2-define-palette(mat.$m2-grey-palette, 200, 500, 300);
+$light-accent:  mat.m2-define-palette(mat.$m2-brown-palette, 200);
+$light-warn:    mat.m2-define-palette(mat.$m2-deep-orange-palette, 200);
 
-$light-theme: mat.define-light-theme((
+$light-theme: mat.m2-define-light-theme((
   color: (primary: $light-primary, accent: $light-accent, warn: $light-warn),
 ));
 
