@@ -1,10 +1,12 @@
 <div class="sort-property">
-    <mat-form-field appearance="outline" class="sort-property-select">
-        <mat-select panelClass="footer-select-panel" [(ngModel)]="this.sortProperty" (selectionChange)="emitSortOptionChanged()">
-            <mat-option *ngFor="let sortOption of sortProperties | keyvalue" [value]="sortOption.key">
-                {{sortOption['value']['label']}}
-            </mat-option>
-        </mat-select>
-    </mat-form-field>
-    <button (click)="toggleModeChange()" mat-icon-button><mat-icon>{{descendingMode ? 'arrow_downward' : 'arrow_upward'}}</mat-icon></button>
+  <mat-form-field appearance="outline" class="sort-property-select">
+    <mat-select panelClass="footer-select-panel" [(ngModel)]="this.sortProperty" (selectionChange)="emitSortOptionChanged()">
+      @for (sortOption of sortProperties | keyvalue; track sortOption) {
+        <mat-option [value]="sortOption.key">
+          {{sortOption['value']['label']}}
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <button (click)="toggleModeChange()" mat-icon-button><mat-icon>{{descendingMode ? 'arrow_downward' : 'arrow_upward'}}</mat-icon></button>
 </div>
