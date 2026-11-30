@@ -408,7 +408,35 @@
 }
 
 .home-files-row.card-size-large {
-    max-width: 1920px;
+    max-width: none;
+}
+
+/* Large mode on home: 6 cards per line using the full page width, the cards
+   grow with their column (fewer columns on narrower screens). */
+.home-files-row.card-size-large ::ng-deep .large-col {
+    flex: 0 0 16.6667%;
+    max-width: 16.6667%;
+}
+
+@media (max-width: 1400px) {
+    .home-files-row.card-size-large ::ng-deep .large-col {
+        flex-basis: 25%;
+        max-width: 25%;
+    }
+}
+
+@media (max-width: 1000px) {
+    .home-files-row.card-size-large ::ng-deep .large-col {
+        flex-basis: 33.3333%;
+        max-width: 33.3333%;
+    }
+}
+
+@media (max-width: 700px) {
+    .home-files-row.card-size-large ::ng-deep .large-col {
+        flex-basis: 50%;
+        max-width: 50%;
+    }
 }
 
 /* Custom playlists toggle button - floating, always reachable regardless of
