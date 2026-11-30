@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { PostsService } from 'app/posts.services';
 import { Router } from '@angular/router';
 import { DatabaseFile, FileType, FileTypeFilter, Sort } from '../../../api-types';
@@ -13,6 +13,7 @@ import { MatSelectionListChange } from '@angular/material/list';
     selector: 'app-recent-videos',
     templateUrl: './recent-videos.component.html',
     styleUrls: ['./recent-videos.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class RecentVideosComponent implements OnInit {

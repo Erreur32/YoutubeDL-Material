@@ -249,7 +249,7 @@
     right-side overlay panel toggled by this floating button, instead of a
     sidebar competing for width with the file browser. -->
     <button mat-fab color="accent" class="playlists-toggle-button"
-      [matBadge]="customPlaylists.playlists?.length"
+      [matBadge]="$safeNavigationMigration(customPlaylists.playlists?.length)"
       [matBadgeHidden]="!customPlaylists.playlists?.length"
       matBadgeColor="warn" matBadgeSize="small"
       matTooltip="Custom playlists" i18n-matTooltip="Custom playlists toggle button tooltip"
