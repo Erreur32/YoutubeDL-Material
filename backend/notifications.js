@@ -7,7 +7,6 @@ const consts = require('./consts');
 const { v4: uuid } = require('uuid');
 
 const fetch = require('node-fetch');
-const { gotify } = require("gotify");
 
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
 
@@ -131,20 +130,28 @@ function sendNtfyNotification({body, title, type, url, thumbnail}) {
 
 async function sendGotifyNotification({body, title, type, url, thumbnail}) {
     logger.verbose('Sending notification to gotify');
-    await gotify({
-        server: config_api.getConfigItem('ytdl_gotify_server_url'),
-        app: config_api.getConfigItem('ytdl_gotify_app_token'),
-        title: title,
-        message: body,
-        tag: type,
-        priority: 5, // Keeping default from docs, may want to change this,
-        extras: {
-            "client::notification": {
-                click: { url: url },
-                bigImageUrl: thumbnail
+    // plain call to the Gotify REST API (POST /message); the token goes in a header, not in the URL
+    let server_url = config_api.getConfigItem('ytdl_gotify_server_url');
+    while (server_url.endsWith('/')) server_url = server_url.slice(0, -1);
+    const res = await fetch(`${server_url}/message`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Gotify-Key': config_api.getConfigItem('ytdl_gotify_app_token')
+        },
+        body: JSON.stringify({
+            title: title,
+            message: body,
+            priority: 5,
+            extras: {
+                'client::notification': {
+                    click: { url: url },
+                    bigImageUrl: thumbnail
+                }
             }
-        }
-      });
+        })
+    });
+    if (!res.ok) logger.error(`Gotify notification (${type}) failed: HTTP ${res.status}`);
 }
 
 // Telegram
