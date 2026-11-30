@@ -197,3 +197,15 @@
 :host ::ng-deep.mat-mdc-menu-panel {
   max-width: none !important;
 }
+/* Large cards follow the width of their column (16:9 thumbnail plus the
+   same 82.5px for the title as the fixed 300x250 card). */
+:host-context(.large-col) .large-mat-card {
+  width: 100cqw;
+  height: calc(100cqw * 0.5625 + 82.5px);
+}
+
+:host-context(.large-col) .image-large,
+:host-context(.large-col) .video-large {
+  width: 100cqw;
+  height: calc(100cqw * 0.5625);
+}

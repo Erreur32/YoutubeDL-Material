@@ -11,6 +11,8 @@
 
 .large-col {
     max-width: 320px;
+    /* the large card sizes itself on this column's width (cqw units) */
+    container-type: inline-size;
 }
 
 .medium-col {

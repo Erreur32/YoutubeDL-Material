@@ -34,7 +34,7 @@
       <div class="row justify-content-center">
         <!-- Real cards -->
         @if (normal_files_received && paged_data) {
-          @for (file of paged_data; track file; let i = $index) {
+          @for (file of paged_data; track file.uid; let i = $index) {
             <div style="display: flex; align-items: center;" class="mb-2 mt-2 d-flex justify-content-center" [ngClass]="[ postsService.card_size === 'small' ? 'col-2 small-col' : '', postsService.card_size === 'medium' ? 'col-6 col-lg-4 medium-col' : '', postsService.card_size === 'large' ? 'col-12 large-col' : '' ]">
               <app-unified-file-card [ngClass]="downloading_content[file.uid] ? 'blurred' : ''" [index]="i" [card_size]="postsService.card_size" [locale]="postsService.locale" (goToFile)="goToFile($event)" (goToSubscription)="goToSubscription($event)" (toggleFavorite)="toggleFavorite($event)" [file_obj]="file" [use_youtubedl_archive]="postsService.config['Downloader']['use_youtubedl_archive']" [availablePlaylists]="playlists" (addFileToPlaylist)="addFileToPlaylist($event)" [loading]="false" (deleteFile)="deleteFile($event)" [baseStreamPath]="postsService.path" [jwtString]="postsService.isLoggedIn ? this.postsService.token : ''"></app-unified-file-card>
               @if (downloading_content[file.uid]) {
@@ -94,7 +94,7 @@
         <mat-tab label="Select files" i18n-label="Select files">
           @if (normal_files_received) {
             <mat-selection-list (selectionChange)="fileSelectionChanged($event)">
-              @for (file of paged_data; track file) {
+              @for (file of paged_data; track file.uid) {
                 <mat-list-option [selected]="selected_data.includes(file.uid)" [value]="file">
                   <div class="container">
                     <div class="row justify-content-center">
@@ -112,7 +112,7 @@
           @if (!normal_files_received && loading_files && loading_files.length > 0) {
             @if (!normal_files_received) {
               <mat-selection-list>
-                @for (file of paged_data; track file) {
+                @for (file of paged_data; track file.uid) {
                   <mat-list-option>
                     <content-loader class="list-ghosts" [backgroundColor]="postsService.theme.ghost_primary" [foregroundColor]="postsService.theme.ghost_secondary" viewBox="0 0 250 8"><svg:rect x="0" y="0" rx="3" ry="3" width="250" height="8" /></content-loader>
                   </mat-list-option>

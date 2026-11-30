@@ -366,4 +366,4 @@ exports.YTDL_ARGS_WITH_VALUES = new Set(YTDL_ARGS_WITH_VALUES);
 // Avatar shown in Discord notifications. Discord fetches it from its own servers, so it must be a public URL.
 exports.ICON_URL = 'https://raw.githubusercontent.com/Erreur32/YoutubeDL-Material/master/src/assets/images/logo_128px.png';
 
-exports.CURRENT_VERSION = 'v4.9.0';
+exports.CURRENT_VERSION = 'v4.9.1';
