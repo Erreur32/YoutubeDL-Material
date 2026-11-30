@@ -60,7 +60,8 @@ export class MainComponent implements OnInit {
   customDownloadingAgent = null;
 
   // cache
-  cachedAvailableFormats = {};
+  // keyed by the URL typed by the user: no prototype, so a key such as '__proto__' stays a plain entry
+  cachedAvailableFormats: Record<string, any> = Object.create(null);
   cachedFileManagerEnabled = localStorage.getItem('cached_filemanager_enabled') === 'true';
 
   // youtube api
