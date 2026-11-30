@@ -63,8 +63,7 @@
     "@types/node": "^22.0.0",
     "@typescript-eslint/eslint-plugin": "^4.29.0",
     "@typescript-eslint/parser": "^4.29.0",
-    "ajv": "^7.2.4",
-    "codelyzer": "^6.0.0",
+    "ajv": "^8.20.0",
     "eslint": "^7.32.0",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "~3.6.0",
@@ -76,8 +75,7 @@
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "^1.5.0",
     "openapi-typescript-codegen": "^0.23.0",
-    "ts-node": "~3.0.4",
-    "tslint": "~6.1.0"
+    "ts-node": "~3.0.4"
   },
   "overrides": {
     "form-data": "2.5.6",
