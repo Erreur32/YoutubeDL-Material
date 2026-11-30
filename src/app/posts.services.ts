@@ -1,12 +1,10 @@
-import {Injectable, isDevMode, Inject} from '@angular/core';
+import {Injectable, isDevMode, Inject, DOCUMENT} from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import 'rxjs/add/operator/map';
-import 'rxjs/add/operator/catch';
-import 'rxjs/add/observable/throw';
 import { THEMES_CONFIG } from '../themes';
-import { Router, CanActivate, ActivatedRouteSnapshot } from '@angular/router';
-import { DOCUMENT } from '@angular/common';
+import { Router, ActivatedRouteSnapshot } from '@angular/router';
+
 import { BehaviorSubject, Observable } from 'rxjs';
+import { filter, map, take } from 'rxjs/operators';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     BootstrapResponse,
@@ -123,7 +121,7 @@ import { MatDrawerMode } from '@angular/material/sidenav';
 import { environment } from '../environments/environment';
 
 @Injectable()
-export class PostsService implements CanActivate {
+export class PostsService  {
     path = '';
 
     // local settings
@@ -252,19 +250,19 @@ export class PostsService implements CanActivate {
         }
 
     }
-    canActivate(route: ActivatedRouteSnapshot, state): Promise<boolean> {
+    canActivate(route: ActivatedRouteSnapshot, state): boolean | Observable<boolean> {
         if (this.initialized) {
             return this._canActivate(route);
-        } else {
-            this.service_initialized.subscribe(init => {
-                if (init) {
-                    return this._canActivate(route);
-                }
-            });
         }
+        // wait for the service to initialize instead of returning nothing (which blocked the route)
+        return this.service_initialized.pipe(
+            filter(init => !!init),
+            take(1),
+            map(() => this._canActivate(route))
+        );
     }
 
-    _canActivate(route: ActivatedRouteSnapshot): Promise<boolean> {
+    _canActivate(route: ActivatedRouteSnapshot): boolean {
         const PATH_TO_REQUIRED_PERM = {
             settings: 'settings',
             subscriptions: 'subscriptions',

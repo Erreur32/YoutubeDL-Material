@@ -1,13 +1,15 @@
+@use '@angular/material' as mat;
+@use 'palette';
+
 /* You can add global styles to this file, and also import other style files */
 
-@import '~material-icons/iconfont/material-icons.css';
+@import 'material-icons/iconfont/material-icons.css';
 
 @import '@angular/material/prebuilt-themes/indigo-pink.css';
 
 //@import './app-theme';
 /* You can add global styles to this file, and also import other style files */
 // @import "../node_modules/@angular/material/prebuilt-themes/purple-green.css";
-@import "palette.scss";
 
 html, body { height: 100%; }
 body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; color: var(--ytdl-text-primary); }
@@ -128,31 +130,26 @@ body.light-theme {
   --ytdl-shadow-md: 0 8px 24px rgba(40, 30, 10, .12);
 }
 
-@import '@angular/material/theming';
-// Plus imports for other components in your app.
+// Material theming (Sass module API). Same palettes as before the Angular update.
 
-/*// Typography
-$custom-typography: mat-typography-config(
-  $font-family: Raleway,
-  $headline: mat-typography-level(24px, 48px, 400),
-  $body-1: mat-typography-level(16px, 24px, 400)
-);
-@include angular-material-typography($custom-typography);
-*/
 // Default colors - violet/indigo accent to match the modernized dark/light palette
-$my-app-primary: mat-palette($mat-deep-purple, 500, 100, 800);
-$my-app-accent:  mat-palette($mat-deep-purple, 500, 100, 800);
-$my-app-warn: mat-palette($mat-red, 700, 100, 800);
+$my-app-primary: mat.m2-define-palette(mat.$m2-deep-purple-palette, 500, 100, 800);
+$my-app-accent:  mat.m2-define-palette(mat.$m2-deep-purple-palette, 500, 100, 800);
+$my-app-warn:    mat.m2-define-palette(mat.$m2-red-palette, 700, 100, 800);
 
-$my-app-theme: mat-light-theme($my-app-primary, $my-app-accent, $my-app-warn);
-@include angular-material-theme($my-app-theme);
+$my-app-theme: mat.m2-define-light-theme((
+  color: (primary: $my-app-primary, accent: $my-app-accent, warn: $my-app-warn),
+));
+@include mat.all-component-themes($my-app-theme);
 
 // Dark theme
-$dark-primary: mat-palette($mat-deep-purple, 300, 100, 700);
-$dark-accent:  mat-palette($mat-deep-purple, 300, 100, 700);
-$dark-warn:    mat-palette($mat-deep-orange);
+$dark-primary: mat.m2-define-palette(mat.$m2-deep-purple-palette, 300, 100, 700);
+$dark-accent:  mat.m2-define-palette(mat.$m2-deep-purple-palette, 300, 100, 700);
+$dark-warn:    mat.m2-define-palette(mat.$m2-deep-orange-palette);
 
-$dark-theme:   mat-dark-theme($dark-primary, $dark-accent, $dark-warn);
+$dark-theme: mat.m2-define-dark-theme((
+  color: (primary: $dark-primary, accent: $dark-accent, warn: $dark-warn),
+));
 
 // Scoped to body (not a bare `.dark-theme` class selector): the CDK overlay
 // container (tooltips/menus/dialogs, fixed full-viewport, high z-index) also
@@ -161,7 +158,7 @@ $dark-theme:   mat-dark-theme($dark-primary, $dark-accent, $dark-warn);
 // rules - but it must NOT get its own solid background-color, or it paints a
 // full black/opaque rectangle over the entire page whenever an overlay opens.
 body.dark-theme {
-  @include angular-material-theme($dark-theme);
+  @include mat.all-component-colors($dark-theme);
   background-color: var(--ytdl-bg);
 }
 
@@ -170,15 +167,17 @@ body.dark-theme {
 }
 
 // Light theme
-$light-primary: mat-palette($mat-grey, 200, 500, 300);
-$light-accent: mat-palette($mat-brown, 200);
-$light-warn: mat-palette($mat-deep-orange, 200);
+$light-primary: mat.m2-define-palette(mat.$m2-grey-palette, 200, 500, 300);
+$light-accent:  mat.m2-define-palette(mat.$m2-brown-palette, 200);
+$light-warn:    mat.m2-define-palette(mat.$m2-deep-orange-palette, 200);
 
-$light-theme: mat-light-theme($light-primary, $light-accent, $light-warn);
+$light-theme: mat.m2-define-light-theme((
+  color: (primary: $light-primary, accent: $light-accent, warn: $light-warn),
+));
 
 // See the body.dark-theme comment above - same reasoning applies here.
 body.light-theme {
-  @include angular-material-theme($light-theme);
+  @include mat.all-component-colors($light-theme);
   background-color: var(--ytdl-bg);
 }
 
@@ -274,7 +273,7 @@ body.dark-theme, body.light-theme {
 // Note: the outline shape/width isn't exposed as a runtime CSS custom
 // property in this Material version (it's baked into the compiled CSS at
 // build time), so it has to be overridden directly on the notched-outline
-// parts rather than via a --mdc-* variable.
+// parts rather than via a --mat-* variable.
 .mat-mdc-form-field.mat-form-field-appearance-outline {
   .mdc-notched-outline__leading {
     border-radius: var(--ytdl-radius-sm) 0 0 var(--ytdl-radius-sm) !important;
@@ -315,7 +314,8 @@ body.dark-theme, body.light-theme {
 // Include the common styles for Angular Material. We include this here so that you only
 // have to load a single css file for Angular Material in your app.
 // Be sure that you only ever include this mixin once!
-@include mat-core();
+@include mat.elevation-classes();
+@include mat.app-background();
 
 // @import '../node_modules/@angular/material/theming';
 

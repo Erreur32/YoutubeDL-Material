@@ -6,7 +6,7 @@
 [![GitHub issues badge](https://img.shields.io/github/issues/Erreur32/YoutubeDL-Material)](https://github.com/Erreur32/YoutubeDL-Material/issues)
 [![License badge](https://img.shields.io/github/license/Erreur32/YoutubeDL-Material)](https://github.com/Erreur32/YoutubeDL-Material/blob/master/LICENSE.md)
 
-YoutubeDL-Material is a self-hosted Material Design web app for downloading video/audio, built on [yt-dlp](https://github.com/yt-dlp/yt-dlp). Frontend: [Angular 15](https://angular.io/). Backend: [Node.js](https://nodejs.org/). Runs standalone or via [Docker](#-docker-recommended).
+YoutubeDL-Material is a self-hosted Material Design web app for downloading video/audio, built on [yt-dlp](https://github.com/yt-dlp/yt-dlp). Frontend: [Angular 22](https://angular.dev/). Backend: [Node.js](https://nodejs.org/). Runs standalone or via [Docker](#-docker-recommended).
 
 <hr>
 

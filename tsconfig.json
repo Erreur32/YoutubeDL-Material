@@ -1,13 +1,14 @@
 {
   "compileOnSave": false,
   "compilerOptions": {
-    "downlevelIteration": true,
+    "strict": false,
+    "ignoreDeprecations": "6.0",
     "importHelpers": true,
     "outDir": "./dist/out-tsc",
     "baseUrl": "src",
     "sourceMap": true,
     "declaration": false,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "target": "ES2022",
@@ -20,7 +21,7 @@
       "es2019",
       "dom"
     ],
-    "module": "es2020",
+    "module": "es2022",
     "useDefineForClassFields": false
   },
   "exclude": [
