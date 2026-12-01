@@ -1,6 +1,6 @@
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { NgModule } from '@angular/core';
+import { NgModule, provideZoneChangeDetection } from '@angular/core';
 import { registerLocaleData, CommonModule, DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -202,6 +202,9 @@ registerLocaleData(es, 'es');
         VgBufferingModule,
         RouterModule,
         AppRoutingModule], providers: [
+        // Angular 21+ bootstraps NgModules zoneless by default; this app relies on zone.js
+        // (setInterval polling, mutations inside HTTP callbacks) to refresh the view
+        provideZoneChangeDetection(),
         PostsService,
         { provide: HTTP_INTERCEPTORS, useClass: XsrfInterceptor, multi: true },
         { provide: HTTP_INTERCEPTORS, useClass: H401Interceptor, multi: true },
